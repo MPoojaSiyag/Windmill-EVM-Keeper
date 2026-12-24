@@ -56,3 +56,49 @@ test("loadConfig supports cli overrides", () => {
   assert.equal(config.strategyName, "contract-task-template");
   assert.equal(config.intervalMs, 9000);
 });
+
+test("loadConfig parses explicit boolean values for --dry-run and --once", () => {
+  const enabled = loadConfig({
+    env: { DRY_RUN: "false" },
+    argv: ["--dry-run=true", "--once=yes"]
+  });
+  assert.equal(enabled.dryRun, true);
+  assert.equal(enabled.once, true);
+
+  const overriddenFalse = loadConfig({
+    env: { DRY_RUN: "true" },
+    argv: ["--dry-run=false", "--once=0"]
+  });
+  assert.equal(overriddenFalse.dryRun, false);
+  assert.equal(overriddenFalse.once, false);
+
+  const lastWins = loadConfig({
+    env: {},
+    argv: ["--DRY-RUN", "--dry-run=false"]
+  });
+  assert.equal(lastWins.dryRun, false);
+});
+
+test("loadConfig rejects unknown, mistyped, or malformed CLI arguments", () => {
+  for (const argv of [
+    ["--dryrun"],
+    ["--dry_run"],
+    ["--unknown=1"],
+    ["--strategy"],
+    ["--dry-run", "true"]
+  ]) {
+    assert.throws(
+      () => loadConfig({ env: {}, argv }),
+      /Unknown or malformed option|Unexpected argument/
+    );
+  }
+
+  for (const argv of [["--dry-run="], ["--strategy="], ["--interval-ms="]]) {
+    assert.throws(() => loadConfig({ env: {}, argv }), /Missing value/);
+  }
+
+  assert.throws(
+    () => loadConfig({ env: {}, argv: ["--dry-run=maybe"] }),
+    /Invalid boolean value/
+  );
+});

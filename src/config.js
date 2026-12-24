@@ -1,29 +1,57 @@
 const TRUE_VALUES = new Set(["1", "true", "yes", "y", "on"]);
 const FALSE_VALUES = new Set(["0", "false", "no", "n", "off"]);
 const LOG_LEVELS = new Set(["debug", "info", "warn", "error"]);
+const BOOLEAN_FLAGS = new Set(["once", "dry-run"]);
+const VALUE_OPTIONS = new Set(["strategy", "interval-ms"]);
+const CLI_USAGE =
+  "Supported options: --once[=true|false], --dry-run[=true|false], --strategy=<name>, --interval-ms=<ms>";
 
 /**
+ * Parses and validates CLI flags and key=value options.
  * @param {string[]} argv
+ * @returns {{ flags: Map<string, boolean>; values: Map<string, string> }}
  */
 function parseCliArgs(argv) {
-  const flags = new Set();
+  /** @type {Map<string, boolean>} */
+  const flags = new Map();
+  /** @type {Map<string, string>} */
   const values = new Map();
 
   for (const token of argv) {
     if (!token.startsWith("--")) {
-      continue;
+      throw new Error(`Unexpected argument "${token}". ${CLI_USAGE}`);
     }
 
     const content = token.slice(2);
     const separatorIndex = content.indexOf("=");
-    if (separatorIndex === -1) {
-      flags.add(content.toLowerCase());
+    const key = (
+      separatorIndex === -1 ? content : content.slice(0, separatorIndex)
+    ).toLowerCase();
+    const rawValue =
+      separatorIndex === -1
+        ? undefined
+        : content.slice(separatorIndex + 1).trim();
+
+    if (BOOLEAN_FLAGS.has(key)) {
+      if (rawValue === "") {
+        throw new Error(`Missing value for option "${token}". ${CLI_USAGE}`);
+      }
+      flags.set(
+        key,
+        rawValue === undefined ? true : parseBoolean(rawValue, false)
+      );
       continue;
     }
 
-    const key = content.slice(0, separatorIndex).toLowerCase();
-    const value = content.slice(separatorIndex + 1).trim();
-    values.set(key, value);
+    if (VALUE_OPTIONS.has(key) && rawValue !== undefined) {
+      if (rawValue === "") {
+        throw new Error(`Missing value for option "${token}". ${CLI_USAGE}`);
+      }
+      values.set(key, rawValue);
+      continue;
+    }
+
+    throw new Error(`Unknown or malformed option "${token}". ${CLI_USAGE}`);
   }
 
   return { flags, values };
@@ -146,8 +174,8 @@ export function loadConfig({
   }
 
   return {
-    once: flags.has("once"),
-    dryRun: flags.has("dry-run") ? true : parseBoolean(env.DRY_RUN, false),
+    once: flags.get("once") ?? false,
+    dryRun: flags.get("dry-run") ?? parseBoolean(env.DRY_RUN, false),
     strategyName,
     rpcUrl: (env.RPC_URL ?? "http://127.0.0.1:8545").trim(),
     expectedChainId: parseChainId(env.EXPECTED_CHAIN_ID),
