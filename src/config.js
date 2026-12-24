@@ -36,10 +36,19 @@ function parseCliArgs(argv) {
       if (rawValue === "") {
         throw new Error(`Missing value for option "${token}". ${CLI_USAGE}`);
       }
-      flags.set(
-        key,
-        rawValue === undefined ? true : parseBoolean(rawValue, false)
-      );
+      if (rawValue === undefined) {
+        flags.set(key, true);
+        continue;
+      }
+      try {
+        flags.set(key, parseBoolean(rawValue, false));
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          `Invalid value for option "${token}". ${reason}. ${CLI_USAGE}`,
+          { cause: error }
+        );
+      }
       continue;
     }
 

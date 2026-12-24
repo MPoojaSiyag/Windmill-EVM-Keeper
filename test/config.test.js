@@ -93,12 +93,23 @@ test("loadConfig rejects unknown, mistyped, or malformed CLI arguments", () => {
     );
   }
 
-  for (const argv of [["--dry-run="], ["--strategy="], ["--interval-ms="]]) {
+  for (const argv of [
+    ["--dry-run="],
+    ["--once="],
+    ["--strategy="],
+    ["--interval-ms="]
+  ]) {
     assert.throws(() => loadConfig({ env: {}, argv }), /Missing value/);
   }
 
-  assert.throws(
-    () => loadConfig({ env: {}, argv: ["--dry-run=maybe"] }),
-    /Invalid boolean value/
-  );
+  for (const token of ["--dry-run=maybe", "--once=maybe"]) {
+    assert.throws(
+      () => loadConfig({ env: {}, argv: [token] }),
+      (error) =>
+        error instanceof Error &&
+        error.message.includes(`option "${token}"`) &&
+        error.message.includes("Invalid boolean value: maybe") &&
+        error.message.includes("Supported options:")
+    );
+  }
 });
